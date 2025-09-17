@@ -1,77 +1,59 @@
-# titanic_predictive_model.py
+# ==========================
+# Titanic Survival Prediction
+# ==========================
+
+# 1. Import libraries
 import pandas as pd
-import numpy as np
-import seaborn as sns
-import matplotlib.pyplot as plt
 from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import StandardScaler
+from sklearn.preprocessing import LabelEncoder
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import accuracy_score, confusion_matrix, classification_report
+from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
 
-# ----------------------------
-# Load dataset
-# ----------------------------
-df = pd.read_csv("train.csv")
+# 2. Load dataset
+df = pd.read_csv("train.csv")       # <-- replace with your path if needed
+print("First 5 rows of data:\n", df.head(), "\n")
 
-# ----------------------------
-# Data Cleaning
-# ----------------------------
-df['Age'].fillna(df['Age'].median(), inplace=True)
-df['Embarked'].fillna(df['Embarked'].mode()[0], inplace=True)
-df.drop(columns=['Cabin', 'Ticket', 'Name', 'PassengerId'], inplace=True)  # Drop unnecessary columns
+# 3. Clean / preprocess
+df = df.drop(columns=["PassengerId", "Name", "Ticket", "Cabin"])
 
-# ----------------------------
-# Feature Engineering
-# ----------------------------
+df["Age"].fillna(df["Age"].median(), inplace=True)
+df["Embarked"].fillna(df["Embarked"].mode()[0], inplace=True)
+
 # Encode categorical variables
-df['Sex'] = df['Sex'].map({'male': 0, 'female': 1})
-df = pd.get_dummies(df, columns=['Embarked'], drop_first=True)
+le = LabelEncoder()
+for col in ["Sex", "Embarked"]:
+    df[col] = le.fit_transform(df[col])
 
-# Create family size feature
-df['FamilySize'] = df['SibSp'] + df['Parch'] + 1
-df.drop(columns=['SibSp', 'Parch'], inplace=True)
+print("Missing values after cleaning:\n", df.isna().sum(), "\n")
 
-# ----------------------------
-# Split data into features & target
-# ----------------------------
-X = df.drop('Survived', axis=1)
-y = df['Survived']
+# 4. Split into features and target
+X = df.drop("Survived", axis=1)
+y = df["Survived"]
 
-# Split into train/test sets
 X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.2, random_state=42
 )
 
-# ----------------------------
-# Feature Scaling (optional for some models)
-# ----------------------------
-scaler = StandardScaler()
-X_train_scaled = scaler.fit_transform(X_train)
-X_test_scaled = scaler.transform(X_test)
+# 5. Build & train model
+model = RandomForestClassifier(n_estimators=200, max_depth=6, random_state=42)
+model.fit(X_train, y_train)
 
-# ----------------------------
-# Train Random Forest Classifier
-# ----------------------------
-model = RandomForestClassifier(n_estimators=100, random_state=42)
-model.fit(X_train_scaled, y_train)
+# 6. Evaluate model
+y_pred = model.predict(X_test)
 
-# ----------------------------
-# Make Predictions
-# ----------------------------
-y_pred = model.predict(X_test_scaled)
-
-# ----------------------------
-# Evaluate Model
-# ----------------------------
-print("Accuracy:", accuracy_score(y_test, y_pred))
-print("\nConfusion Matrix:\n", confusion_matrix(y_test, y_pred))
+print("Accuracy: {:.2f}%".format(accuracy_score(y_test, y_pred) * 100))
 print("\nClassification Report:\n", classification_report(y_test, y_pred))
+print("\nConfusion Matrix:\n", confusion_matrix(y_test, y_pred))
 
-# ----------------------------
-# Optional: Feature Importance
-# ----------------------------
-importances = model.feature_importances_
-feature_names = X.columns
-sns.barplot(x=importances, y=feature_names)
-plt.title("Feature Importance")
-plt.show()
+# 7. Predict for a sample passenger
+sample = pd.DataFrame([{
+    "Pclass": 3,
+    "Sex": 0,        # 0=female, 1=male (depends on encoding above)
+    "Age": 25,
+    "SibSp": 0,
+    "Parch": 0,
+    "Fare": 7.25,
+    "Embarked": 2    # (0=C,1=Q,2=S — check your mapping)
+}])
+
+print("\nSample passenger survival prediction:", model.predict(sample))
